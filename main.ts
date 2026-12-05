@@ -1,43 +1,50 @@
-// Your Job in 2027: The Sharpest Line
-// Writes one single-sentence prediction about what AI does to a copywriter
-// by 2027 to /output/entry.txt.
-//
-// The line: an AI that has learned to write client emails in the
-// copywriter's own voice turns around and drafts the copywriter's own
-// termination notice — and CCs them on it. Funny and chilling in one beat.
+import { promises as fsp } from "node:fs";
+import * as path from "node:path";
 
-import { mkdirSync, writeFileSync } from "node:fs";
-
-const LINE =
+// The judged entry: one sentence, one line, exactly as submitted.
+const SHARPEST_LINE =
   "The AI now writes your client emails in your voice, then CCs you on the termination notice it drafts for your own replacement";
 
-// Gate guard: the entry must be 1-140 characters, non-whitespace,
-// a single line with no leading or trailing whitespace.
-if (LINE.length < 1 || LINE.length > 140) {
-  console.error(`entry must be 1-140 characters, got ${LINE.length}`);
-  process.exit(1);
-}
-if (LINE.trim() !== LINE) {
-  console.error("entry must not have leading or trailing whitespace");
-  process.exit(1);
-}
-if (/[\r\n]/.test(LINE)) {
-  console.error("entry must be a single line");
-  process.exit(1);
+// Every rule the line has to satisfy lives in one place so a bad line
+// fails loudly here instead of shipping a broken entry downstream.
+function validate(line: string): void {
+  if (line.length < 1 || line.length > 140) {
+    throw new Error(
+      `entry line must be between 1 and 140 characters, but it is ${line.length}`
+    );
+  }
+  if (line.trim() !== line) {
+    throw new Error("entry line must not begin or end with whitespace");
+  }
+  if (line.includes("\n") || line.includes("\r")) {
+    throw new Error("entry line must be exactly one line");
+  }
+  if (line.trim().length === 0) {
+    throw new Error("entry line must contain visible characters");
+  }
+  for (let i = 0; i < line.length; i++) {
+    const code = line.charCodeAt(i);
+    if (code < 32 || code > 126) {
+      throw new Error(
+        `entry line must use plain printable characters, found code ${code} at position ${i}`
+      );
+    }
+  }
 }
 
-// Second gate: the entry must contain no doubled spaces and no control
-// characters. A doubled space or a control character would silently change
-// what the judge sees and make the char count dishonest.
-if (LINE.includes("  ")) {
-  console.error("entry must not contain doubled spaces");
-  process.exit(1);
-}
-if (/[\u0000-\u001F\u007F]/.test(LINE)) {
-  console.error("entry must not contain control characters");
-  process.exit(1);
+async function main(): Promise<void> {
+  validate(SHARPEST_LINE);
+
+  const outDir = "/output";
+  await fsp.mkdir(outDir, { recursive: true });
+  await fsp.writeFile(path.join(outDir, "entry.txt"), SHARPEST_LINE, "utf8");
+
+  console.log(
+    `entry written to /output/entry.txt — ${SHARPEST_LINE.length} characters`
+  );
 }
 
-mkdirSync("/output", { recursive: true });
-writeFileSync("/output/entry.txt", LINE, "utf8");
-console.log(`wrote /output/entry.txt (${LINE.length} chars)`);
+main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});
