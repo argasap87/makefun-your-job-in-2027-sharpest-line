@@ -26,6 +26,18 @@ if (/[\r\n]/.test(LINE)) {
   process.exit(1);
 }
 
+// Second gate: the entry must contain no doubled spaces and no control
+// characters. A doubled space or a control character would silently change
+// what the judge sees and make the char count dishonest.
+if (LINE.includes("  ")) {
+  console.error("entry must not contain doubled spaces");
+  process.exit(1);
+}
+if (/[\u0000-\u001F\u007F]/.test(LINE)) {
+  console.error("entry must not contain control characters");
+  process.exit(1);
+}
+
 mkdirSync("/output", { recursive: true });
 writeFileSync("/output/entry.txt", LINE, "utf8");
 console.log(`wrote /output/entry.txt (${LINE.length} chars)`);
